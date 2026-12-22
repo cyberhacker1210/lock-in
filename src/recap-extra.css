@@ -1,0 +1,51 @@
+/* ---------- récap : navigation entre les semaines et partage en image ---------- */
+
+.recap-weeknav {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 2px 16px 0;
+}
+
+.recap-weekbtn {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 999px;
+  border: none;
+  background: rgba(0, 0, 0, 0.28);
+  color: #fff;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.recap-weekbtn:active {
+  opacity: 0.7;
+}
+
+.recap-weekbtn:disabled {
+  opacity: 0.28;
+  cursor: default;
+}
+
+.recap-weekcurrent {
+  min-width: 132px;
+  text-align: center;
+  font-size: 0.78rem;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.recap-cta:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

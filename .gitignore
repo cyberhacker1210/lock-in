@@ -1,0 +1,12 @@
+node_modules
+dist
+.env
+.env.local
+.DS_Store
+*.log
+
+.sites.json
+.freebuff
+.cloud-attachments
+sites.manifest.json
+sites-worker.js

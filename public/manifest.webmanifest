@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "Lock In — Groupe",
+  "short_name": "Lock In",
+  "description": "Étude, sport, objectifs entre potes. Crée ton groupe, lock in chaque jour, grimpe les rangs et compare-toi aux autres groupes.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "lang": "fr",
+  "categories": ["productivity", "lifestyle", "sports"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

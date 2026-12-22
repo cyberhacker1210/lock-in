@@ -1,0 +1,85 @@
+/* ---------- bouton d'installation de l'app ---------- */
+
+.install-wrap {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.install-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid #2c2c30;
+  background: #1c1c1e;
+  color: #f4f4f2;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.install-btn:active {
+  opacity: 0.65;
+  transform: scale(0.98);
+}
+
+.install-btn:focus-visible {
+  outline: 2px solid #e6c878;
+  outline-offset: 2px;
+}
+
+.install-tip {
+  max-width: 300px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid #2c2c30;
+  background: #1c1c1e;
+  color: #f4f4f2;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.install-tip p {
+  margin: 0 0 10px;
+}
+
+.install-tip strong {
+  color: #e6c878;
+  font-weight: 600;
+}
+
+.install-tip-close {
+  min-height: 44px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 12px;
+  background: #e6c878;
+  color: #141414;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.install-tip-close:active {
+  opacity: 0.75;
+}
+
+.install-tip-close:focus-visible {
+  outline: 2px solid #f4f4f2;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .install-btn {
+    transition: none;
+  }
+}
