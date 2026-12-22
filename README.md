@@ -38,7 +38,7 @@ classement hebdomadaire. Le dimanche, un récap façon « Wrapped » résume la 
   profil sur n'importe quel téléphone (même profil Supabase, sans code de secours).
 - **Réglages** : pseudo/emoji, renommer le groupe, retirer un membre (hors créateur), supprimer
   le groupe, modifier un objectif.
-- **Données** : export JSON, page Confidentialité, suppression de ses données, code de secours.
+- **Données** : export JSON, page Confidentialité, code de secours. « Supprimer mes données » efface le profil, les lock ins, les groupes devenus vides et le compte de connexion (e-mail libéré pour recréer un compte).
 - **PWA** : installable (Android/desktop via le prompt, iOS via Partager → Écran d'accueil),
   précache de l'app et bannière hors ligne.
 - **Notifications push (app fermée)** : rappel quotidien à l'heure choisie (seulement si rien
@@ -88,6 +88,8 @@ Les fichiers SQL sont dans `supabase/` :
    - v13 : connexion par e-mail + mot de passe (RPC `set_login_email` et `my_login_email`).
    - v14 : classement des groupes par catégorie (`group_leaderboard` renvoie aussi les points
      d'étude et de sport, semaine en cours et précédente).
+   - v15 : suppression complète du compte (`delete_my_account` : profil, groupes vides,
+     identités et compte de connexion ; l'e-mail redevient libre).
 3. **Démo (facultatif)** : `demo_seed.sql` ajoute le groupe DEMO1 (3 mois d'historique),
    deux groupes rivaux (FORCE, PREPA) et le groupe vide `goat`.
 
@@ -141,6 +143,8 @@ La PWA exige **HTTPS** en production (service worker et installation). En local,
 - **Connexion e-mail** : facultative, sans vérification d'adresse ni réinitialisation par
   e-mail (pas de SMTP). Un mot de passe perdu se récupère avec le **code de secours**.
   Sans connexion e-mail, l'identité reste un utilisateur anonyme Supabase lié à l'appareil.
+  « Supprimer mes données » supprime aussi le compte de connexion : le même e-mail peut
+  resservir pour un nouveau compte.
 - **Code de secours** : ne pas l'afficher sur un écran partagé ; il n'expire pas. Toute
   personne qui possède le code peut reprendre le profil.
 - **Hors ligne** : les actions sont mises en file et rejouées au retour du réseau ; elles ne
@@ -166,6 +170,6 @@ src/
   lib/offline.ts       file d'attente hors ligne
   lib/push.ts          abonnement aux notifications push
   lib/pwa.ts           installation, hors ligne
-supabase/              schema.sql, upgrade_v9..v14, demo_seed.sql, functions/send-push/index.ts
+supabase/              schema.sql, upgrade_v9..v15, demo_seed.sql, functions/send-push/index.ts
 public/                sw.js, manifest.webmanifest, icônes, _redirects
 ```

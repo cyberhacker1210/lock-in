@@ -66,6 +66,8 @@ export interface Store {
   createGroup(input: { groupName: string; name: string; emoji: string }): Promise<Session>;
   joinGroup(input: { code: string; name: string; emoji: string }): Promise<Session>;
   leave(memberId: string): Promise<void>;
+  /** Supprime le profil et le compte de connexion (e-mail libéré pour un nouveau compte). */
+  deleteAccount(): Promise<void>;
   fetchAll(groupId: string): Promise<GroupData>;
   addCheckin(input: NewCheckin): Promise<void>;
   addGoal(input: NewGoal): Promise<void>;
@@ -439,6 +441,12 @@ function createLocalStore(): Store {
       const state = loadLocalState();
       removeLocalMember(state, memberId);
       saveLocalState(state);
+      saveSession(null);
+      notify();
+    },
+
+    async deleteAccount() {
+      // mode local : le profil est déjà retiré par leave(), rien d'autre à supprimer.
       saveSession(null);
       notify();
     },
@@ -1167,6 +1175,20 @@ function createSupabaseStore(client: SupabaseClient): Store {
       }
       const payload = data as { email?: string } | null;
       return payload?.email ?? email.trim().toLowerCase();
+    },
+
+    async deleteAccount() {
+      const { error } = await client.rpc('delete_my_account');
+      if (error) {
+        const message = error.message ?? '';
+        throw new Error(message.includes('requise') ? message : 'Suppression du compte impossible pour le moment. Réessaie.');
+      }
+      try {
+        await client.auth.signOut();
+      } catch {
+        // déjà déconnecté : sans conséquence
+      }
+      localStorage.removeItem(MEMBER_KEY);
     },
 
     async signInWithPassword(email, password) {

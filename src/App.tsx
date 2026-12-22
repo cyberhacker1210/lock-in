@@ -710,11 +710,12 @@ export default function App() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  // Suppression de mes données : départ du groupe + nettoyage local (hexagone, récap vu).
+  // Suppression de mes données : profil + compte de connexion (e-mail réutilisable) + nettoyage local.
   const deleteMyData = async () => {
     if (!session) return;
     const meId = session.member.id;
-    await handleLeave();
+    await store.deleteAccount();
+    resetToLanding();
     try {
       const keys: string[] = [];
       for (let i = 0; i < localStorage.length; i++) {

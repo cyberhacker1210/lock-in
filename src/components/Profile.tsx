@@ -88,6 +88,7 @@ export default function Profile({ session, data, onExportData, onDeleteData, onO
     }
   };
   const [deletingData, setDeletingData] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const current = memberHex(data, me.id, now.getTime());
 
   // Petit état local pour rafraîchir l'écran quand on bouge la cible.
@@ -144,12 +145,15 @@ export default function Profile({ session, data, onExportData, onDeleteData, onO
   const deleteMyData = async () => {
     if (deletingData) return;
     const ok = window.confirm(
-      'Supprimer tes données ? Ton profil et tes lock ins seront effacés de ce groupe et de ce téléphone.',
+      'Supprimer tes données ? Ton profil, tes lock ins et ton compte e-mail seront effacés définitivement. Tu pourras recréer un compte avec le même e-mail.',
     );
     if (!ok) return;
     setDeletingData(true);
+    setDeleteError(null);
     try {
       await onDeleteData();
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Suppression impossible pour le moment. Réessaie.');
     } finally {
       setDeletingData(false);
     }
@@ -375,6 +379,11 @@ export default function Profile({ session, data, onExportData, onDeleteData, onO
         <button type="button" className="danger-row" onClick={() => void deleteMyData()} disabled={deletingData}>
           {deletingData ? 'Suppression…' : 'Supprimer mes données'}
         </button>
+        {deleteError && (
+          <p className="error" role="alert">
+            {deleteError}
+          </p>
+        )}
       </section>
 
       <section className="block">
