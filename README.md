@@ -6,7 +6,7 @@ hexagone à six axes, tient une série commune et se compare aux autres groupes 
 classement hebdomadaire. Le dimanche, un récap façon « Wrapped » résume la semaine.
 
 **En ligne** : https://lock-in-w8c1bx.freebuff.site (préversion : https://lock-in-w8c1bx-preview.freebuff.site).
-**Code source** : https://github.com/leodaniel12102010-png/lock-in (licence MIT).
+**Code source** : https://github.com/cyberhacker1210/lock-in (licence MIT).
 
 ## Ce que contient l'app
 

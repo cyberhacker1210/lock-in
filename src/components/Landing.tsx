@@ -13,7 +13,7 @@ type Props = {
   joinCode?: string;
 };
 
-const REPO_URL = 'https://github.com/leodaniel12102010-png/lock-in';
+const REPO_URL = 'https://github.com/cyberhacker1210/lock-in';
 
 const NAV_LINKS: { href: string; label: string }[] = [
   { href: '#outil', label: 'Ce que ça fait' },
