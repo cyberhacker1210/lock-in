@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type TouchEvent as ReactTouchEvent } from 'react';
-import Feed from './components/Feed';
 import Goals from './components/Goals';
 import Group from './components/Group';
 import GroupLeague from './components/GroupLeague';
 import Home from './components/Home';
 import Landing from './components/Landing';
+import Meetups from './components/Meetups';
 import MemberSheet from './components/MemberSheet';
 import Onboarding from './components/Onboarding';
 import Privacy from './components/Privacy';
@@ -25,7 +25,6 @@ import {
   showNotification,
   type NotifyPrefs,
 } from './lib/notify';
-import { hasOnboardingDraft } from './lib/draft';
 import { memberHex, recordHexWeek } from './lib/hex';
 import {
   enqueuePending,
@@ -41,18 +40,17 @@ import { syncPush } from './lib/push';
 import { store, type GroupData } from './lib/store';
 import type { GoalPatch, GroupStanding, NewCheckin, NewContribution, NewGoal, Session } from './types';
 
-type Tab = 'home' | 'goals' | 'feed' | 'group' | 'profile' | 'stats';
-type Panel = 'study' | 'sport' | null;
+type Tab = 'home' | 'goals' | 'group' | 'stats' | 'profile';
+type Panel = 'study' | 'sport' | 'meetups' | null;
 
 // Ordre des onglets : il sert aussi au glissement gauche/droite entre les onglets.
-const TABS: Tab[] = ['home', 'goals', 'feed', 'group', 'profile', 'stats'];
+const TABS: Tab[] = ['home', 'goals', 'group', 'stats', 'profile'];
 const TAB_LABELS: Record<Tab, string> = {
   home: 'Lock in',
   goals: 'Objectifs',
-  feed: 'Fil',
   group: 'Groupe',
-  profile: 'Profil',
   stats: 'Stats',
+  profile: 'Profil',
 };
 
 function TabIcon({ tab }: { tab: Tab }) {
@@ -78,14 +76,8 @@ function TabIcon({ tab }: { tab: Tab }) {
       return (
         <svg {...common}>
           <circle cx="12" cy="12" r="8.5" />
-          <circle cx="12" cy="12" r="4.5" />
-          <circle cx="12" cy="12" r="0.9" fill="currentColor" stroke="none" />
-        </svg>
-      );
-    case 'feed':
-      return (
-        <svg {...common}>
-          <path d="M4 6.5h16M4 12h16M4 17.5h10" />
+          <circle cx="12" cy="12" r="4.8" />
+          <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none" />
         </svg>
       );
     case 'group':
@@ -95,16 +87,17 @@ function TabIcon({ tab }: { tab: Tab }) {
           <path d="M2.8 20c.3-3.3 2.9-5.4 6.2-5.4s5.9 2.1 6.2 5.4M16 5.2a3 3 0 0 1 0 5.6M17.8 14.9c2 .7 3.3 2.4 3.5 5.1" />
         </svg>
       );
-    case 'profile':
-      return (
-        <svg {...common}>
-          <path d="M12 2.8 20 7.4v9.2L12 21.2 4 16.6V7.4z" />
-        </svg>
-      );
     case 'stats':
       return (
         <svg {...common}>
-          <path d="M5.5 20v-8M12 20V4.5M18.5 20v-5" />
+          <path d="M5 20v-7M12 20V5M19 20v-4" />
+        </svg>
+      );
+    case 'profile':
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="8.2" r="3.6" />
+          <path d="M4.5 20.4c.4-3.9 3.4-6.1 7.5-6.1s7.1 2.2 7.5 6.1" />
         </svg>
       );
   }
@@ -113,6 +106,7 @@ function TabIcon({ tab }: { tab: Tab }) {
 const PANEL_TITLES: Record<Exclude<Panel, null>, string> = {
   study: 'Étude',
   sport: 'Sport',
+  meetups: 'Séances ensemble',
 };
 
 const STUDY_TIMER_KEY = 'lockin_study_timer_v1';
@@ -188,6 +182,8 @@ export default function App() {
       return null;
     }
   });
+  /** Lien de notification « récap prêt » : ouvre le récap dès que les données sont chargées. */
+  const [pendingRecap, setPendingRecap] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const online = useOnline();
   const [tab, setTab] = useState<Tab>('home');
@@ -210,18 +206,48 @@ export default function App() {
   const pending = useSyncExternalStore(subscribePending, getPendingSnapshot, getPendingSnapshot);
   const flushingRef = useRef(false);
 
+  // Récap de la semaine : coché comme vu dès qu'on l'ouvre (la pastille « Nouveau » de Stats disparaît).
+  const recapKey = recapWeekKey(recapWeekRange(new Date()));
+  const recapNew = recapSeen !== recapKey;
+  const openRecap = () => {
+    setRecapOpen(true);
+    setRecapSeen(recapKey);
+    try {
+      localStorage.setItem(RECAP_SEEN_KEY, recapKey);
+    } catch {
+      // stockage indisponible : sans conséquence
+    }
+  };
+
   useEffect(() => {
-    // Onboarding interrompu (rechargement) : on le reprend au lieu d'aller directement à l'accueil.
-    if (hasOnboardingDraft()) {
-      setPublicView('onboarding');
-      setBooting(false);
-      return;
+    // Ancien brouillon d'inscription (étapes supprimées) : on le nettoie une fois pour toutes.
+    try {
+      localStorage.removeItem('lockin_onboarding_v1');
+    } catch {
+      // stockage indisponible : sans conséquence
     }
     store
       .restore()
       .then(({ session: saved, offline, profileMissing }) => {
         setSession(saved);
-        if (saved) return;
+        if (saved) {
+          try {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('recap') === '1') {
+              setPendingRecap(true);
+              params.delete('recap');
+              const query = params.toString();
+              window.history.replaceState(
+                {},
+                '',
+                `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`,
+              );
+            }
+          } catch {
+            // URL illisible : sans conséquence
+          }
+          return;
+        }
         if (profileMissing) {
           // Le profil n'existe plus (membre retiré, groupe supprimé) : on oublie le compte de cet appareil.
           markKnownAccount(false);
@@ -239,6 +265,14 @@ export default function App() {
       .finally(() => setBooting(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Ouvre le récap demandé par une notification dès que les données du groupe sont là.
+  useEffect(() => {
+    if (!pendingRecap || !loaded) return;
+    openRecap();
+    setPendingRecap(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingRecap, loaded]);
 
   const loadStandings = useCallback(async () => {
     setStandingsError(false);
@@ -533,8 +567,6 @@ export default function App() {
         return store.addCheckin(action.payload as NewCheckin);
       case 'goal':
         return store.addGoal(action.payload as NewGoal);
-      case 'goals':
-        return store.addGoals(action.payload as NewGoal[]);
       case 'deleteGoal': {
         const p = action.payload as { goalId: string; memberId: string };
         return store.deleteGoal(p.goalId, p.memberId);
@@ -630,6 +662,14 @@ export default function App() {
     setMemberView(null);
     setLeagueOpen(false);
     setRecapOpen(false);
+    setPendingRecap(false);
+    // Le récap « vu » appartient à l'appareil : on l'oublie quand on quitte le compte ou le groupe.
+    setRecapSeen(null);
+    try {
+      localStorage.removeItem(RECAP_SEEN_KEY);
+    } catch {
+      // stockage indisponible : sans conséquence
+    }
     setPublicView('landing');
   };
 
@@ -723,24 +763,11 @@ export default function App() {
         if (key && key.includes(meId)) keys.push(key);
       }
       for (const key of keys) localStorage.removeItem(key);
-      localStorage.removeItem(RECAP_SEEN_KEY);
     } catch {
       // stockage indisponible : sans conséquence
     }
   };
 
-  // Récap de la semaine : vu dès qu'on l'ouvre, la bannière disparaît jusqu'à la semaine suivante.
-  const recapKey = recapWeekKey(recapWeekRange(new Date()));
-  const recapNew = recapSeen !== recapKey;
-  const openRecap = () => {
-    setRecapOpen(true);
-    setRecapSeen(recapKey);
-    try {
-      localStorage.setItem(RECAP_SEEN_KEY, recapKey);
-    } catch {
-      // stockage indisponible : la bannière reste, sans blocage
-    }
-  };
   const closeRecap = useCallback(() => setRecapOpen(false), []);
   const closeLeague = useCallback(() => setLeagueOpen(false), []);
 
@@ -888,6 +915,15 @@ export default function App() {
               <Study session={session} myCheckins={myCheckins} onAdd={addCheckin} onClose={() => setPanel(null)} />
             )}
             {panel === 'sport' && <Sport session={session} onAdd={addCheckin} onClose={() => setPanel(null)} />}
+            {panel === 'meetups' && (
+              <Meetups
+                session={session}
+                data={data}
+                onAddMeetup={addMeetup}
+                onCompleteMeetup={completeMeetup}
+                onSetVote={setVote}
+              />
+            )}
           </div>
         </div>
       ) : (
@@ -906,11 +942,7 @@ export default function App() {
                 data={data}
                 reminderHour={prefs.reminderHour}
                 onOpen={(next) => (next === 'goals' ? goTab('goals') : setPanel(next))}
-                onProfile={() => goTab('profile')}
                 onOpenMember={openMember}
-                onOpenRecap={openRecap}
-                recapNew={recapNew}
-                onOpenLeague={openLeague}
               />
             )}
             {tab === 'goals' && (
@@ -923,18 +955,14 @@ export default function App() {
                 onToggleCommitment={toggleCommitment}
                 onDeleteGoal={deleteGoal}
                 onUpdateGoal={updateGoal}
+                onOpenMeetups={() => setPanel('meetups')}
               />
             )}
-            {tab === 'feed' && <Feed session={session} data={data} onOpenMember={openMember} />}
             {tab === 'group' && (
               <Group
                 session={session}
                 data={data}
                 onLeave={handleLeave}
-                onAddMeetup={addMeetup}
-                onCompleteMeetup={completeMeetup}
-                onSetVote={setVote}
-                onOpenGoals={() => goTab('goals')}
                 onOpenMember={openMember}
                 prefs={prefs}
                 permission={permission}
@@ -942,11 +970,19 @@ export default function App() {
                 onEnable={enableNotifications}
                 onDisable={disableNotifications}
                 onChangeHour={changeReminderHour}
-                onOpenLeague={openLeague}
                 onUpdateMember={updateMemberSettings}
                 onRenameGroup={renameGroup}
                 onRemoveMember={removeMember}
                 onDeleteGroup={deleteGroup}
+              />
+            )}
+            {tab === 'stats' && (
+              <Stats
+                session={session}
+                data={data}
+                recapNew={recapNew}
+                onOpenRecap={openRecap}
+                onOpenLeague={openLeague}
               />
             )}
             {tab === 'profile' && (
@@ -957,9 +993,6 @@ export default function App() {
                 onDeleteData={deleteMyData}
                 onOpenPrivacy={() => setPrivacyOpen(true)}
               />
-            )}
-            {tab === 'stats' && (
-              <Stats session={session} data={data} onOpenMember={openMember} onOpenRecap={openRecap} onOpenLeague={openLeague} />
             )}
           </main>
           <nav className="bottom-nav">

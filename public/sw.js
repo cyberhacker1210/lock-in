@@ -63,6 +63,10 @@ self.addEventListener('notificationclick', (event) => {
       const existing = list.find((client) => 'focus' in client);
       if (existing) {
         void existing.focus();
+        // Lien profond (ex. /?recap=1) : on amène l’onglet déjà ouvert vers la bonne page.
+        if (url !== '/' && typeof existing.navigate === 'function') {
+          void existing.navigate(url).catch(() => undefined);
+        }
         return;
       }
       return self.clients.openWindow(url);

@@ -30,6 +30,8 @@ type Props = {
   onToggleCommitment: (goalId: string) => Promise<void>;
   onDeleteGoal: (goalId: string) => Promise<void>;
   onUpdateGoal: (goalId: string, patch: GoalPatch) => Promise<void>;
+  /** Ouvre l'écran Séances ensemble, rattaché aux objectifs du groupe. */
+  onOpenMeetups: () => void;
 };
 
 const PERIODS: GoalPeriod[] = ['week', '2weeks', 'month', '2months'];
@@ -423,7 +425,7 @@ function GoalDetail({
   return (
     <div className="stack goals-v2">
       <button type="button" className="goals-back" onClick={onBack}>
-        ‹ {scope === 'group' ? 'Groupe' : 'Perso'}
+        ‹ Objectifs
       </button>
 
       <div className={`goal-detail-head ${pcClass}`}>
@@ -693,6 +695,7 @@ export default function Goals({
   onToggleCommitment,
   onDeleteGoal,
   onUpdateGoal,
+  onOpenMeetups,
 }: Props) {
   const me = session.member;
   const { members, goals, contributions, commitments } = data;
@@ -752,80 +755,84 @@ export default function Goals({
           <p className="eyebrow">{session.group.name}</p>
           <h1>Objectifs</h1>
         </div>
+        <button type="button" className="pill-btn ghost" aria-label="Séances ensemble" onClick={onOpenMeetups}>
+          Séances ›
+        </button>
       </header>
-
       <div className="stack goals-v2">
-      <div className="seg" role="group" aria-label="Objectifs du groupe ou perso">
-        <button
-          type="button"
-          aria-pressed={tab === 'group'}
-          className={tab === 'group' ? 'on' : ''}
-          onClick={() => switchTab('group')}
-        >
-          Groupe
+        <div className="seg" role="group" aria-label="Objectifs du groupe ou perso">
+          <button
+            type="button"
+            aria-pressed={tab === 'group'}
+            className={tab === 'group' ? 'on' : ''}
+            onClick={() => switchTab('group')}
+          >
+            Groupe
+          </button>
+          <button
+            type="button"
+            aria-pressed={tab === 'personal'}
+            className={tab === 'personal' ? 'on' : ''}
+            onClick={() => switchTab('personal')}
+          >
+            Perso
+          </button>
+        </div>
+
+        <button type="button" className="add-row" onClick={() => setForm(tab)}>
+          <span className="add-plus" aria-hidden="true">
+            ＋
+          </span>
+          {tab === 'group' ? 'Proposer un objectif' : 'Nouvel objectif perso'}
         </button>
-        <button
-          type="button"
-          aria-pressed={tab === 'personal'}
-          className={tab === 'personal' ? 'on' : ''}
-          onClick={() => switchTab('personal')}
-        >
-          Perso
-        </button>
-      </div>
 
-      <button type="button" className="add-row" onClick={() => setForm(tab)}>
-        <span className="add-plus" aria-hidden="true">
-          ＋
-        </span>
-        {tab === 'group' ? 'Proposer un objectif' : 'Nouvel objectif perso'}
-      </button>
+        {list.length === 0 && (
+          <p className="hint center">
+            {tab === 'group'
+              ? 'Aucun objectif pour l’instant. Propose le premier : chacun dit oui, et le groupe avance.'
+              : 'Un objectif rien qu’à toi : une lecture, un concours, une série de pompes…'}
+          </p>
+        )}
 
-      {list.length === 0 && (
-        <p className="hint center">
-          {tab === 'group'
-            ? 'Aucun objectif pour l’instant. Propose le premier : chacun dit oui, et le groupe avance.'
-            : 'Un objectif rien qu’à toi : une lecture, un concours, une série de pompes…'}
-        </p>
-      )}
-
-      {list.length > 0 && (
-        <ul className="glist">
-          {list.map((goal) => {
-            const summary = goalSummary(goal, contributions);
-            const goalDomain: GoalDomain = goal.domain ?? 'group';
-            const pcClass = tab === 'personal' ? 'goal-perso' : domainClass(goalDomain);
-            const cadence = goal.period ? GOAL_PERIOD_LABELS[goal.period] : null;
-            const approval =
-              tab === 'group' && (!summary.done || Boolean(goal.period)) ? goalApproval(goal, members, commitments, me.id) : null;
-            return (
-              <li key={goal.id}>
-                <button type="button" className={`grow ${pcClass}`} onClick={() => setSelectedId(goal.id)}>
-                  <span className="pillar-dot" />
-                  <span className="grow-main">
-                    <strong className="grow-title">{goal.title}</strong>
-                    <span className="grow-bar" aria-hidden="true">
-                      <span style={{ width: `${Math.round(summary.ratio * 100)}%` }} />
+        {list.length > 0 && (
+          <ul className="glist">
+            {list.map((goal) => {
+              const summary = goalSummary(goal, contributions);
+              const goalDomain: GoalDomain = goal.domain ?? 'group';
+              const pcClass = tab === 'personal' ? 'goal-perso' : domainClass(goalDomain);
+              const cadence = goal.period ? GOAL_PERIOD_LABELS[goal.period] : null;
+              const approval =
+                tab === 'group' && (!summary.done || Boolean(goal.period))
+                  ? goalApproval(goal, members, commitments, me.id)
+                  : null;
+              return (
+                <li key={goal.id}>
+                  <button type="button" className={`grow ${pcClass}`} onClick={() => setSelectedId(goal.id)}>
+                    <span className="pillar-dot" />
+                    <span className="grow-main">
+                      <strong className="grow-title">{goal.title}</strong>
+                      <span className="grow-bar" aria-hidden="true">
+                        <span style={{ width: `${Math.round(summary.ratio * 100)}%` }} />
+                      </span>
+                      <small>
+                        {formatAmount(summary.progress)}/{formatAmount(summary.target)} {goal.unit}
+                        {cadence ? ` · ${cadence}` : ''}
+                        {approval ? ` · ${approval.label}` : ''}
+                        {approval && !approval.iCommitted && <span className="need"> · à toi de voter</span>}
+                      </small>
                     </span>
-                    <small>
-                      {formatAmount(summary.progress)}/{formatAmount(summary.target)} {goal.unit}
-                      {cadence ? ` · ${cadence}` : ''}
-                      {approval ? ` · ${approval.label}` : ''}
-                      {approval && !approval.iCommitted && <span className="need"> · à toi de voter</span>}
-                    </small>
-                  </span>
-                  <span className={`grow-side${summary.done ? ' done' : ''}`}>
-                    {goalDeadlineLabel(goal, summary.done)}
-                  </span>
-                  <span className="chev" aria-hidden="true">
-                    ›
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                    <span className={`grow-side${summary.done ? ' done' : ''}`}>
+                      {goalDeadlineLabel(goal, summary.done)}
+                    </span>
+                    <span className="chev" aria-hidden="true">
+                      ›
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
     </>
   );

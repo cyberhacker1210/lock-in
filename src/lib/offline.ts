@@ -4,7 +4,6 @@ const KEY = 'lockin_pending_v1';
 export type PendingKind =
   | 'checkin'
   | 'goal'
-  | 'goals'
   | 'contribution'
   | 'deleteGoal'
   | 'toggleCommitment'
@@ -24,7 +23,6 @@ export type PendingAction = {
 const KINDS: PendingKind[] = [
   'checkin',
   'goal',
-  'goals',
   'contribution',
   'deleteGoal',
   'toggleCommitment',

@@ -108,11 +108,12 @@ export default function MemberProfile({ member, data, meId }: Props) {
         <p className="hint center">Hexagone des 2 dernières semaines.</p>
       </section>
 
-      <section className="block">
-        <div className="section-head">
-          <h3>Détail</h3>
-          <span>2 dernières semaines</span>
-        </div>
+      <details className="disclosure">
+        <summary>
+          <span>Détail par axe</span>
+          <small>2 dernières semaines</small>
+        </summary>
+        <div className="disclosure-body">
         <ul className="hex-axes">
           {HEX_AXES.map((axis) => {
             const value = hex[axis.key];
@@ -133,13 +134,15 @@ export default function MemberProfile({ member, data, meId }: Props) {
             );
           })}
         </ul>
-      </section>
-
-      <section className="block">
-        <div className="section-head">
-          <h3>En chiffres</h3>
-          <span>2 dernières semaines</span>
         </div>
+      </details>
+
+      <details className="disclosure">
+        <summary>
+          <span>En chiffres</span>
+          <small>2 dernières semaines</small>
+        </summary>
+        <div className="disclosure-body">
         <div className="card">
           <ul className="rows">
             <li>
@@ -172,15 +175,16 @@ export default function MemberProfile({ member, data, meId }: Props) {
             </li>
           </ul>
         </div>
-      </section>
-
-      <section className="block">
-        <div className="section-head">
-          <h3>Badges</h3>
-          <span>
-            {earned.size}/{BADGES.length}
-          </span>
         </div>
+      </details>
+
+      <details className="disclosure">
+        <summary>
+          <span>Badges</span>
+          <small>
+            {earned.size}/{BADGES.length}
+          </small>
+        </summary>
         <div className="badges">
           {memberBadges(data, member.id, now).map((badge) => (
             <div key={badge.id} className={`badge-item${badge.unlocked ? ' earned' : ''}`}>
@@ -198,16 +202,18 @@ export default function MemberProfile({ member, data, meId }: Props) {
             </div>
           ))}
         </div>
-      </section>
+      </details>
 
-      <section className="block">
-        <div className="section-head">
-          <h3>Activité</h3>
-          <span>10 dernières semaines</span>
+      <details className="disclosure">
+        <summary>
+          <span>Activité</span>
+          <small>10 dernières semaines</small>
+        </summary>
+        <div className="disclosure-body">
+          <ActivityCalendar checkins={myCheckins} contributions={myContribs} label={`Activité de ${member.name} sur 10 semaines`} />
+          <p className="hint">Un carré = un jour actif (lock in ou part d’objectif).</p>
         </div>
-        <ActivityCalendar checkins={myCheckins} contributions={myContribs} label={`Activité de ${member.name} sur 10 semaines`} />
-        <p className="hint">Un carré = un jour actif (lock in ou part d’objectif).</p>
-      </section>
+      </details>
 
       <section className="block">
         <div className="section-head">

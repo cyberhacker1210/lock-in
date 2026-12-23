@@ -5,8 +5,5 @@ dist
 .DS_Store
 *.log
 
-.sites.json
 .freebuff
 .cloud-attachments
-sites.manifest.json
-sites-worker.js

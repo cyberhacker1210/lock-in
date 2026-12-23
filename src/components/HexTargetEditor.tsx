@@ -5,7 +5,7 @@ type Props = {
   onChange: (axis: HexAxis, value: number) => void;
 };
 
-/** Les 6 curseurs de l'hexagone cible (onboarding et profil). */
+/** Les 6 curseurs de l'hexagone cible (profil). */
 export default function HexTargetEditor({ scores, onChange }: Props) {
   return (
     <div className="hex-sliders">

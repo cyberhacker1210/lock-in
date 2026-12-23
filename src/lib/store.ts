@@ -71,8 +71,6 @@ export interface Store {
   fetchAll(groupId: string): Promise<GroupData>;
   addCheckin(input: NewCheckin): Promise<void>;
   addGoal(input: NewGoal): Promise<void>;
-  /** Crée plusieurs objectifs d'un coup (onboarding). */
-  addGoals(inputs: NewGoal[]): Promise<void>;
   /** Supprime un objectif perso (son propriétaire) ou retire une proposition de groupe (son auteur). */
   deleteGoal(goalId: string, memberId: string): Promise<void>;
   toggleCommitment(goalId: string, memberId: string): Promise<void>;
@@ -644,14 +642,6 @@ function createLocalStore(): Store {
       notify();
     },
 
-    async addGoals(inputs) {
-      if (inputs.length === 0) return;
-      const state = loadLocalState();
-      addLocalGoals(state, inputs);
-      saveLocalState(state);
-      notify();
-    },
-
     async deleteGoal(goalId, memberId) {
       const state = loadLocalState();
       const goal = state.goals.find((g) => g.id === goalId);
@@ -935,36 +925,6 @@ function createSupabaseStore(client: SupabaseClient): Store {
       const { error: commitError } = await client
         .from('goal_commitments')
         .insert({ group_id: goal.group_id, goal_id: goal.id, member_id: input.created_by });
-      if (commitError) throw new Error(`Engagement impossible : ${commitError.message}`);
-    },
-
-    async addGoals(inputs) {
-      if (inputs.length === 0) return;
-      const { data, error } = await client
-        .from('goals')
-        .insert(
-          inputs.map((input) => ({
-            group_id: input.group_id,
-            title: input.title,
-            target: input.target,
-            unit: input.unit,
-            domain: input.domain,
-            deadline: input.deadline,
-            period: input.period ?? 'month',
-            scope: input.scope ?? 'group',
-            member_id: input.scope === 'personal' ? (input.member_id ?? input.created_by) : null,
-            created_by: input.created_by,
-          })),
-        )
-        .select('*');
-      if (error || !data || data.length !== inputs.length) {
-        throw new Error(`Création des objectifs impossible : ${error?.message ?? ''}`);
-      }
-      const goals = (data as Goal[]).filter((goal) => goal.scope !== 'personal');
-      if (goals.length === 0) return;
-      const { error: commitError } = await client
-        .from('goal_commitments')
-        .insert(goals.map((goal) => ({ group_id: goal.group_id, goal_id: goal.id, member_id: goal.created_by })));
       if (commitError) throw new Error(`Engagement impossible : ${commitError.message}`);
     },
 

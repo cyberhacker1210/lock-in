@@ -1,19 +1,7 @@
-import { useState, type FormEvent } from 'react';
-import { GOAL_DOMAINS, domainClass } from '../lib/catalog';
+import { useState } from 'react';
+import Feed from './Feed';
 import { RANK_LABELS, averageScore, memberHex, rankOf } from '../lib/hex';
-import {
-  GOAL_PERIOD_CURRENT,
-  GOAL_PERIOD_LABELS,
-  formatAmount,
-  formatMeetupTime,
-  goalApproval,
-  goalDeadlineLabel,
-  goalDueAt,
-  goalSummary,
-  groupGoals,
-  plural,
-  weekPoints,
-} from '../lib/logic';
+import { plural, weekPoints } from '../lib/logic';
 import type { NotifyPrefs } from '../lib/notify';
 import { qrSvg } from '../lib/qr';
 import { store, type GroupData } from '../lib/store';
@@ -23,10 +11,6 @@ type Props = {
   session: Session;
   data: GroupData;
   onLeave: () => Promise<void>;
-  onAddMeetup: (title: string, startsAtIso: string, goalId: string | null) => Promise<void>;
-  onCompleteMeetup: (meetupId: string) => Promise<void>;
-  onSetVote: (meetupId: string, answer: 'yes' | 'no') => Promise<void>;
-  onOpenGoals: () => void;
   onOpenMember: (memberId: string) => void;
   prefs: NotifyPrefs;
   permission: NotificationPermission;
@@ -34,8 +18,6 @@ type Props = {
   onEnable: () => Promise<void>;
   onDisable: () => void;
   onChangeHour: (hour: string) => void;
-  /** Compétition entre groupes. */
-  onOpenLeague: () => void;
   /** Réglages du profil et du groupe. */
   onUpdateMember: (patch: { name: string; emoji: string }) => Promise<void>;
   onRenameGroup: (name: string) => Promise<void>;
@@ -45,23 +27,11 @@ type Props = {
 
 const PROFILE_EMOJIS = ['🔥', '🐺', '🚀', '🦍', '👑', '🐍', '⚡', '🥷', '🧠', '🐉', '💎', '🦅'];
 
-function defaultMeetupWhen(): string {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  d.setHours(10, 0, 0, 0);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-/** Page Groupe, façon réglages : membres, code d’invitation, prochains objectifs, séances ensemble, rappels. */
+/** Page Groupe : membres, invitation, puis activité, rappels et réglages repliés. */
 export default function Group({
   session,
   data,
   onLeave,
-  onAddMeetup,
-  onCompleteMeetup,
-  onSetVote,
-  onOpenGoals,
   onOpenMember,
   prefs,
   permission,
@@ -69,14 +39,13 @@ export default function Group({
   onEnable,
   onDisable,
   onChangeHour,
-  onOpenLeague,
   onUpdateMember,
   onRenameGroup,
   onRemoveMember,
   onDeleteGroup,
 }: Props) {
   const me = session.member;
-  const { members, checkins, contributions, goals, commitments, meetups, votes } = data;
+  const { members, checkins, contributions } = data;
 
   const [copied, setCopied] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
@@ -94,41 +63,17 @@ export default function Group({
   const [deletingGroup, setDeletingGroup] = useState(false);
   const [settingsError, setSettingsError] = useState<string | null>(null);
 
-  const [showMeetupForm, setShowMeetupForm] = useState(false);
-  const [meetupTitle, setMeetupTitle] = useState('');
-  const [meetupWhen, setMeetupWhen] = useState(defaultMeetupWhen);
-  const [meetupGoalId, setMeetupGoalId] = useState('');
-  const [meetupError, setMeetupError] = useState<string | null>(null);
-  const [proposing, setProposing] = useState(false);
-  const [votingId, setVotingId] = useState<string | null>(null);
-  const [completingId, setCompletingId] = useState<string | null>(null);
-
-  const memberOf = (id: string) => members.find((m) => m.id === id);
-
-  // Les 3 objectifs du groupe à suivre : d'abord ceux à finir sur la période, puis ceux déjà atteints.
-  const nextGoals = [...groupGoals(goals)]
-    .sort((a, b) => {
-      const da = goalSummary(a, contributions).done ? 1 : 0;
-      const db = goalSummary(b, contributions).done ? 1 : 0;
-      if (da !== db) return da - db;
-      return goalDueAt(a) - goalDueAt(b);
+  // Membres classés par points de la semaine (le premier du groupe en tête).
+  const rankedMembers = members
+    .map((member) => {
+      const score = averageScore(memberHex(data, member.id));
+      return {
+        member,
+        rank: rankOf(score),
+        week: weekPoints(checkins, contributions, member.id),
+      };
     })
-    .slice(0, 3);
-
-  // Objectifs « Ensemble » encore ouverts : une séance peut en faire avancer un.
-  const openGroupGoals = groupGoals(goals).filter(
-    (goal) => (goal.domain ?? 'group') === 'group' && !goalSummary(goal, contributions).done,
-  );
-
-  // Séances à venir, plus celles liées à un objectif encore ouvert et pas encore marquées faites.
-  const goalIds = new Set(goals.map((g) => g.id));
-  const upcoming = meetups
-    .filter(
-      (m) =>
-        new Date(m.starts_at).getTime() >= Date.now() - 2 * 3600000 ||
-        (m.goal_id && !m.done_at && goalIds.has(m.goal_id)),
-    )
-    .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+    .sort((a, b) => b.week - a.week || a.member.name.localeCompare(b.member.name));
 
   const notifyActive = prefs.enabled && permission === 'granted';
 
@@ -246,59 +191,6 @@ export default function Group({
     }
   };
 
-  const proposeMeetup = async (e: FormEvent) => {
-    e.preventDefault();
-    if (proposing) return;
-    const when = new Date(meetupWhen);
-    if (meetupTitle.trim().length < 2) {
-      setMeetupError('Donne un nom à la séance.');
-      return;
-    }
-    if (Number.isNaN(when.getTime()) || when.getTime() <= Date.now()) {
-      setMeetupError('Choisis une date et une heure à venir.');
-      return;
-    }
-    setProposing(true);
-    setMeetupError(null);
-    try {
-      await onAddMeetup(meetupTitle.trim(), when.toISOString(), meetupGoalId || null);
-      setMeetupTitle('');
-      setMeetupWhen(defaultMeetupWhen());
-      setMeetupGoalId('');
-      setShowMeetupForm(false);
-    } catch (err) {
-      setMeetupError(err instanceof Error ? err.message : 'Proposition non envoyée.');
-    } finally {
-      setProposing(false);
-    }
-  };
-
-  const markDone = async (meetupId: string) => {
-    if (completingId) return;
-    setCompletingId(meetupId);
-    setMeetupError(null);
-    try {
-      await onCompleteMeetup(meetupId);
-    } catch (err) {
-      setMeetupError(err instanceof Error ? err.message : 'Séance non validée.');
-    } finally {
-      setCompletingId(null);
-    }
-  };
-
-  const vote = async (meetupId: string, answer: 'yes' | 'no') => {
-    if (votingId) return;
-    setVotingId(meetupId);
-    setMeetupError(null);
-    try {
-      await onSetVote(meetupId, answer);
-    } catch (err) {
-      setMeetupError(err instanceof Error ? err.message : 'Réponse non enregistrée.');
-    } finally {
-      setVotingId(null);
-    }
-  };
-
   return (
     <>
       <header className="top">
@@ -311,43 +203,37 @@ export default function Group({
       <section className="block">
         <div className="section-head">
           <h3>Le groupe</h3>
-          <span>pts cette semaine</span>
         </div>
         <ul className="glist">
-          {members.map((member) => {
-            const score = averageScore(memberHex(data, member.id));
-            const rank = rankOf(score);
-            const week = weekPoints(checkins, contributions, member.id);
-            return (
-              <li key={member.id}>
-                <button
-                  type="button"
-                  className="gmember gmember-btn"
-                  onClick={() => onOpenMember(member.id)}
-                  aria-label={`Voir le profil de ${member.name}`}
-                >
-                  <span className="gavatar" aria-hidden="true">
-                    {member.emoji}
-                  </span>
-                  <span className="grow-main">
-                    <strong className="grow-title">
-                      {member.name}
-                      {member.id === me.id ? ' · toi' : ''}
-                    </strong>
-                    <small>
-                      Rang {rank} · {RANK_LABELS[rank]}
-                    </small>
-                  </span>
-                  <span className="grow-side gmember-pts">
-                    <strong>{week}</strong> pts
-                  </span>
-                  <span className="chev" aria-hidden="true">
-                    ›
-                  </span>
-                </button>
-              </li>
-            );
-          })}
+          {rankedMembers.map(({ member, rank, week }, index) => (
+            <li key={member.id}>
+              <button
+                type="button"
+                className="gmember gmember-btn"
+                onClick={() => onOpenMember(member.id)}
+                aria-label={`${index + 1}. ${member.name}${member.id === me.id ? ' (toi)' : ''} · rang ${rank} · ${week} pts cette semaine`}
+              >
+                <span className="gavatar" aria-hidden="true">
+                  {member.emoji}
+                </span>
+                <span className="grow-main">
+                  <strong className="grow-title">
+                    {index + 1}. {member.name}
+                    {member.id === me.id ? ' · toi' : ''}
+                  </strong>
+                  <small>
+                    Rang {rank} · {RANK_LABELS[rank]}
+                  </small>
+                </span>
+                <span className="grow-side gmember-pts">
+                  <strong>{week}</strong> pts
+                </span>
+                <span className="chev" aria-hidden="true">
+                  ›
+                </span>
+              </button>
+            </li>
+          ))}
         </ul>
         {members.length === 0 && <p className="hint">Chargement des membres…</p>}
       </section>
@@ -396,225 +282,66 @@ export default function Group({
         </details>
       </section>
 
-      <section className="block">
-        <div className="section-head">
-          <h3>Compétition</h3>
-          <span>entre groupes</span>
+      <details className="disclosure">
+        <summary>
+          <span>Activité du groupe</span>
+          <small>{plural(checkins.length, 'lock in')}</small>
+        </summary>
+        <div className="disclosure-body">
+          <Feed session={session} data={data} onOpenMember={onOpenMember} />
         </div>
-        <button type="button" className="gmember gmember-btn" onClick={onOpenLeague}>
-          <span className="gavatar" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M8 4h8v4a4 4 0 0 1-8 0zM8 5H5.5a2.5 2.5 0 0 0 2.5 4M16 5h2.5a2.5 2.5 0 0 1-2.5 4M12 12v4M8.5 20h7M10 16h4" />
-            </svg>
-          </span>
-          <span className="grow-main">
-            <strong className="grow-title">Classement des groupes</strong>
-            <small>Vois où en est le groupe face aux autres groupes cette semaine</small>
-          </span>
-          <span className="chev" aria-hidden="true">
-            ›
-          </span>
-        </button>
-      </section>
+      </details>
 
-      <section className="block">
-        <div className="section-head">
-          <h3>Prochains objectifs</h3>
-          {nextGoals.length > 0 && (
-            <button type="button" className="section-link" onClick={onOpenGoals}>
-              Tout voir ›
-            </button>
+      <details className="disclosure">
+        <summary>
+          <span>Rappels</span>
+          <small>{!supported ? 'indisponibles' : notifyActive ? 'activés' : 'désactivés'}</small>
+        </summary>
+        <div className="disclosure-body">
+          {!supported ? (
+            <p className="hint">Ce navigateur ne propose pas les notifications. Les rappels restent visibles dans l’app.</p>
+          ) : notifyActive ? (
+            <>
+              <p className="note success">Notifications activées.</p>
+              <label className="field reminder-field">
+                <span>Rappel du soir</span>
+                <input type="time" value={prefs.reminderHour} onChange={(e) => onChangeHour(e.target.value)} />
+              </label>
+              <p className="hint">
+                Tu reçois une alerte pour les lock ins des potes, les objectifs atteints et le rappel du soir, même app
+                fermée.
+              </p>
+              <button type="button" className="btn ghost" onClick={onDisable}>
+                Désactiver les notifications
+              </button>
+            </>
+          ) : (
+            <>
+              {permission === 'denied' && (
+                <p className="hint">
+                  Les notifications sont bloquées pour ce site. Autorise-les dans les réglages du navigateur, puis reviens
+                  ici.
+                </p>
+              )}
+              {permission !== 'denied' && (
+                <button type="button" className="btn primary" onClick={() => void onEnable()}>
+                  Activer les notifications
+                </button>
+              )}
+              <p className="hint">
+                Lock ins des potes, objectifs atteints et rappel du soir (par défaut à 20 h), même app fermée.
+              </p>
+            </>
           )}
         </div>
-        {nextGoals.length > 0 ? (
-          <ul className="glist">
-            {nextGoals.map((goal) => {
-              const summary = goalSummary(goal, contributions);
-              const approval = goalApproval(goal, members, commitments, me.id);
-              const domain = goal.domain ?? 'group';
-              const cadence = goal.period ? GOAL_PERIOD_LABELS[goal.period] : null;
-              return (
-                <li key={goal.id}>
-                  <button type="button" className={`grow ${domainClass(domain)}`} onClick={onOpenGoals}>
-                    <span className="pillar-dot" />
-                    <span className="grow-main">
-                      <strong className="grow-title">{goal.title}</strong>
-                      <span className="grow-bar" aria-hidden="true">
-                        <span style={{ width: `${Math.round(summary.ratio * 100)}%` }} />
-                      </span>
-                      <small>
-                        {formatAmount(summary.progress)}/{formatAmount(summary.target)} {goal.unit}
-                        {approval.allEngaged ? (cadence ? ` · ${cadence}` : ` · ${GOAL_DOMAINS[domain].label}`) : ` · ${approval.label}`}
-                        {!approval.allEngaged && !approval.iCommitted && <span className="need"> · à toi de voter</span>}
-                      </small>
-                    </span>
-                    <span className={`grow-side${summary.done ? ' done' : ''}`}>{goalDeadlineLabel(goal, summary.done)}</span>
-                    <span className="chev" aria-hidden="true">
-                      ›
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <button type="button" className="add-row" onClick={onOpenGoals}>
-            <span className="add-plus" aria-hidden="true">
-              ＋
-            </span>
-            Proposer un objectif
-          </button>
-        )}
-      </section>
+      </details>
 
-      <section className="block">
-        <div className="section-head">
-          <h3>Séances ensemble</h3>
-          <span>{upcoming.length > 0 ? `${upcoming.length} à venir` : 'à organiser'}</span>
-        </div>
-
-        {upcoming.length === 0 && !showMeetupForm && (
-          <p className="hint">Course, muscu, CDI… Chacun répond oui ou non.</p>
-        )}
-
-        {upcoming.length > 0 && (
-          <ul className="meetups">
-            {upcoming.map((meetup) => {
-              const creator = memberOf(meetup.member_id);
-              const list = votes.filter((v) => v.meetup_id === meetup.id);
-              const yes = list
-                .filter((v) => v.answer === 'yes')
-                .map((v) => memberOf(v.member_id)?.name ?? 'Membre');
-              const no = list
-                .filter((v) => v.answer === 'no')
-                .map((v) => memberOf(v.member_id)?.name ?? 'Membre');
-              const myVote = list.find((v) => v.member_id === me.id)?.answer ?? null;
-              const linkedGoal = meetup.goal_id ? goals.find((g) => g.id === meetup.goal_id) : undefined;
-              const linkedSummary = linkedGoal ? goalSummary(linkedGoal, contributions) : null;
-              const linkedDone = linkedSummary?.done ?? false;
-              return (
-                <li key={meetup.id} className="meetup">
-                  <div className="meetup-head">
-                    <strong>{meetup.title}</strong>
-                    <span>{formatMeetupTime(meetup.starts_at)}</span>
-                  </div>
-                  <p className="meetup-who">
-                    Proposé par {creator ? `${creator.emoji} ${creator.name}` : 'un membre'}
-                  </p>
-                  <p className="meetup-votes">
-                    {yes.length > 0 ? `Présents : ${yes.join(', ')}` : 'Personne pour l’instant'}
-                    {no.length > 0 ? ` · Absents : ${no.join(', ')}` : ''}
-                  </p>
-                  {linkedGoal && linkedSummary && (
-                    <p className="meetup-goal">
-                      {meetup.done_at
-                        ? `Séance faite · comptée pour « ${linkedGoal.title} »`
-                        : linkedDone
-                          ? `Objectif « ${linkedGoal.title} » déjà atteint${linkedGoal.period ? ` ${GOAL_PERIOD_CURRENT[linkedGoal.period]}` : ''}`
-                          : `Compte pour « ${linkedGoal.title} » · ${formatAmount(linkedSummary.progress)}/${formatAmount(linkedSummary.target)} ${linkedGoal.unit}`}
-                    </p>
-                  )}
-                  {meetup.done_at && !linkedGoal && <p className="meetup-goal">Séance faite ✓</p>}
-                  {linkedGoal && !meetup.done_at && !linkedDone && (
-                    <button
-                      type="button"
-                      className="meetup-done"
-                      onClick={() => void markDone(meetup.id)}
-                      disabled={completingId === meetup.id}
-                    >
-                      {completingId === meetup.id ? 'Validation…' : '＋ Séance faite · +1 objectif'}
-                    </button>
-                  )}
-                  {!meetup.done_at && (
-                    <div className="meetup-actions">
-                      <button
-                        type="button"
-                        className={`pill-btn${myVote === 'yes' ? '' : ' ghost'}`}
-                        aria-pressed={myVote === 'yes'}
-                        onClick={() => void vote(meetup.id, 'yes')}
-                        disabled={votingId === meetup.id}
-                      >
-                        {myVote === 'yes' ? 'Je viens ✓' : 'Je viens'}
-                      </button>
-                      <button
-                        type="button"
-                        className={`pill-btn${myVote === 'no' ? '' : ' ghost'}`}
-                        aria-pressed={myVote === 'no'}
-                        onClick={() => void vote(meetup.id, 'no')}
-                        disabled={votingId === meetup.id}
-                      >
-                        {myVote === 'no' ? 'Pas dispo ✓' : 'Pas dispo'}
-                      </button>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-
-        {showMeetupForm ? (
-          <form className="meetup-form" onSubmit={(e) => void proposeMeetup(e)}>
-            <label className="field">
-              <span>Quoi</span>
-              <input
-                type="text"
-                value={meetupTitle}
-                onChange={(e) => setMeetupTitle(e.target.value)}
-                placeholder="Ex : Course au parc"
-                maxLength={40}
-                autoFocus
-              />
-            </label>
-            <label className="field">
-              <span>Quand</span>
-              <input type="datetime-local" value={meetupWhen} onChange={(e) => setMeetupWhen(e.target.value)} />
-            </label>
-            {openGroupGoals.length > 0 && (
-              <label className="field">
-                <span>Compter pour un objectif</span>
-                <select value={meetupGoalId} onChange={(e) => setMeetupGoalId(e.target.value)}>
-                  <option value="">Aucun</option>
-                  {openGroupGoals.map((goal) => {
-                    const summary = goalSummary(goal, contributions);
-                    return (
-                      <option key={goal.id} value={goal.id}>
-                        {goal.title} · {formatAmount(summary.progress)}/{formatAmount(summary.target)} {goal.unit}
-                      </option>
-                    );
-                  })}
-                </select>
-              </label>
-            )}
-            {meetupError && <p className="error">{meetupError}</p>}
-            <div className="row">
-              <button type="submit" className="btn primary" disabled={proposing}>
-                {proposing ? 'Envoi…' : 'Proposer'}
-              </button>
-              <button type="button" className="btn ghost" onClick={() => setShowMeetupForm(false)} disabled={proposing}>
-                Annuler
-              </button>
-            </div>
-          </form>
-        ) : (
-          <>
-            {meetupError && <p className="error">{meetupError}</p>}
-            <button type="button" className="add-row" onClick={() => setShowMeetupForm(true)}>
-              <span className="add-plus" aria-hidden="true">
-                ＋
-              </span>
-              Proposer une séance
-            </button>
-          </>
-        )}
-      </section>
-
-      <section className="block">
-        <div className="section-head">
-          <h3>Réglages</h3>
-          <span>profil et groupe</span>
-        </div>
-        <div className="card stack settings-card">
+      <details className="disclosure">
+        <summary>
+          <span>Réglages</span>
+          <small>profil et groupe</small>
+        </summary>
+        <div className="disclosure-body">
           {settingsError && (
             <p className="error" role="alert">
               {settingsError}
@@ -789,51 +516,7 @@ export default function Group({
             </>
           )}
         </div>
-      </section>
-
-      <section className="block">
-        <div className="section-head">
-          <h3>Rappels</h3>
-          <span>alertes</span>
-        </div>
-        <div className="card stack">
-          {!supported ? (
-            <p className="hint">Ce navigateur ne propose pas les notifications. Les rappels restent visibles dans l’app.</p>
-          ) : notifyActive ? (
-            <>
-              <p className="note success">Notifications activées.</p>
-              <label className="field reminder-field">
-                <span>Rappel du soir</span>
-                <input type="time" value={prefs.reminderHour} onChange={(e) => onChangeHour(e.target.value)} />
-              </label>
-              <p className="hint">
-                Tu reçois une alerte pour les lock ins des potes, les objectifs atteints et le rappel du soir, même app
-                fermée.
-              </p>
-              <button type="button" className="btn ghost" onClick={onDisable}>
-                Désactiver les notifications
-              </button>
-            </>
-          ) : (
-            <>
-              {permission === 'denied' && (
-                <p className="hint">
-                  Les notifications sont bloquées pour ce site. Autorise-les dans les réglages du navigateur, puis reviens
-                  ici.
-                </p>
-              )}
-              {permission !== 'denied' && (
-                <button type="button" className="btn primary" onClick={() => void onEnable()}>
-                  Activer les notifications
-                </button>
-              )}
-              <p className="hint">
-                Lock ins des potes, objectifs atteints et rappel du soir (par défaut à 20 h), même app fermée.
-              </p>
-            </>
-          )}
-        </div>
-      </section>
+      </details>
 
       {me.id === creatorId && (
         <>

@@ -5,7 +5,7 @@ Chaque lock in rapporte des points au groupe. Le groupe grimpe les rangs E → S
 hexagone à six axes, tient une série commune et se compare aux autres groupes dans un
 classement hebdomadaire. Le dimanche, un récap façon « Wrapped » résume la semaine.
 
-**En ligne** : https://lock-in-w8c1bx.freebuff.site (préversion : https://lock-in-w8c1bx-preview.freebuff.site).
+**En ligne** : https://lock-in-navy-theta.vercel.app
 **Code source** : https://github.com/cyberhacker1210/lock-in (licence MIT).
 
 ## Ce que contient l'app
@@ -13,20 +13,35 @@ classement hebdomadaire. Le dimanche, un récap façon « Wrapped » résume la 
 - **Page d'accueil publique** (`/`) : présentation, classement live des groupes, FAQ. Elle
   ne s'affiche que pour les nouveaux visiteurs : un appareil qui a déjà créé un compte ouvre
   directement l'app, ou l'écran « Retrouver mon profil » si la session a expiré.
-- **Onboarding** : pseudo et emoji, puis création facultative du compte (e-mail + mot de passe,
-  ou « Continuer sans compte »), puis créer un groupe, rejoindre un groupe avec un code ou un
-  lien `/?join=CODE`, ou retrouver son compte avec un code de secours à 10 caractères, ou avec un
-  e-mail et un mot de passe (bouton « J'ai déjà un compte »). Un groupe n'a pas de limite de membres.
-- **6 onglets** : Lock in, Objectifs, Fil, Groupe, Profil, Stats. On passe d'un onglet au
-  suivant en glissant le doigt sur l'écran (ou avec la barre du bas).
+- **Inscription en 3 étapes** : pseudo et emoji, compte facultatif (e-mail + mot de passe, ou
+  « Continuer sans compte »), puis créer un groupe ou rejoindre un groupe avec un code ou un
+  lien `/?join=CODE`. On entre ensuite directement dans l'app. Un groupe n'a pas de limite de
+  membres. Pour retrouver un profil existant : « J'ai déjà un compte » (code de secours à
+  10 caractères, ou e-mail et mot de passe).
+- **5 onglets** : Lock in, Objectifs, Groupe, Stats, Profil. On passe d'un onglet au suivant en
+  glissant le doigt sur l'écran (ou avec la barre du bas). L'accueil Lock in est épuré : salut,
+  points de la semaine, les 3 piliers (Étude, Sport, Objectifs) et l'activité du jour.
+- **Objectifs** : onglet dédié. Liste Groupe / Perso, proposition d'objectif avec idées prêtes,
+  vote « Je suis partant », ajout de sa part, historique et modification. Le bouton
+  « Séances › » en haut ouvre l'écran « Séances ensemble » (proposer, voter, compter pour un
+  objectif).
+- **Groupe** : membres classés par points de la semaine, invitation (code, lien, QR). Les
+  sections repliées regroupent l'activité du groupe, les rappels et les réglages.
+- **Stats** : onglet dédié. Récap de la semaine (pastille « Nouveau » tant qu'il n'a pas été
+  vu), statistiques du groupe (activité sur 12 semaines, points par semaine, cette semaine,
+  par sport, records), défi de la semaine avec son historique, et accès au classement des
+  groupes.
+- **Profil** : rang et hexagone en tête ; détail par axe, cible, badges et évolution en
+  sections repliées ; sauvegarde (connexion e-mail, code de secours), installation de l'app et
+  données personnelles.
 - **Compétition** : classement des groupes (points de la semaine, remise à zéro le lundi),
   podium, mouvement par rapport à la semaine précédente, et onglets Général / Étude / Sport.
 - **Récap du dimanche** : 7 slides (semaine, groupe, toi, objectifs, moments forts, classement),
   historique des semaines passées, partage en texte ou en image PNG (canvas), glisser vers le
-  bas pour fermer.
+  bas pour fermer. Il s'ouvre depuis l'onglet Stats (ou depuis la notification du dimanche).
 - **Défi de la semaine** : un défi collectif tiré au sort chaque lundi (calculé sur les données
-  du groupe), avec barre de progression et historique des semaines passées. Badges personnels
-  avec progression visible.
+  du groupe), avec barre de progression et historique des semaines passées, dans l'onglet
+  Stats. Badges personnels avec progression visible dans Profil → Mes badges.
 - **Invitations** : code du groupe, lien `/?join=CODE`, partage natif, QR code généré sur
   l'appareil.
 - **Hors ligne** : les actions faites sans réseau (lock in, objectifs, parts, séances, votes)
@@ -34,10 +49,11 @@ classement hebdomadaire. Le dimanche, un récap façon « Wrapped » résume la 
 - **Confort mobile** : glissement entre onglets, glissement vers le bas pour fermer le récap,
   le classement et le profil d'un pote, petite vibration au changement d'onglet, aide à
   l'installation sur l'écran d'accueil.
-- **Connexion e-mail** : proposée au début de l'inscription (facultative) et dans Profil, ajouter un e-mail et un mot de passe pour retrouver son
-  profil sur n'importe quel téléphone (même profil Supabase, sans code de secours).
-- **Réglages** : pseudo/emoji, renommer le groupe, retirer un membre (hors créateur), supprimer
-  le groupe, modifier un objectif.
+- **Connexion e-mail** : proposée au début de l'inscription (facultative) et dans
+  Profil → Retrouver mon profil → Connexion e-mail, ajouter un e-mail et un mot de passe pour
+  retrouver son profil sur n'importe quel téléphone (même profil Supabase, sans code de secours).
+- **Réglages** : dans Groupe → Réglages : pseudo/emoji, renommer le groupe, retirer un membre
+  (hors créateur), supprimer le groupe. Un objectif se modifie depuis son détail.
 - **Données** : export JSON, page Confidentialité, code de secours. « Supprimer mes données » efface le profil, les lock ins, les groupes devenus vides et le compte de connexion (e-mail libéré pour recréer un compte).
 - **PWA** : installable (Android/desktop via le prompt, iOS via Partager → Écran d'accueil),
   précache de l'app et bannière hors ligne.
@@ -121,10 +137,8 @@ npm run preview        # tester le build sur http://127.0.0.1:4173
 ```
 
 Le site est une SPA servie par Vite : toutes les routes (`/`, `/?join=CODE`) retombent sur
-`index.html`. Quatre fichiers de config sont fournis :
+`index.html`. Trois fichiers de config sont fournis :
 
-- **Freebuff Sites** : `sites.manifest.json` + `sites-worker.js` servent `dist/` avec repli SPA.
-  L'URL publique est fournie par Sites (préversion et production).
 - **Vercel** : importer le dépôt GitHub, `vercel.json` gère le rewrites SPA. Ajouter les 3
   variables d'environnement (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`,
   `VITE_VAPID_PUBLIC_KEY`) dans Project → Settings → Environment Variables, puis redéployer.
@@ -160,7 +174,7 @@ La PWA exige **HTTPS** en production (service worker et installation). En local,
 ```
 src/
   App.tsx              vues publiques, overlays, handlers
-  components/          Landing, Privacy, WeeklyRecap, GroupLeague, Onboarding, Home, Goals, Group, Profile, Stats, InstallButton…
+  components/          Landing, Privacy, WeeklyRecap, GroupLeague, Onboarding, Home, Goals, Meetups, Group, Stats, WeeklyChallenge, Profile, GroupStats, InstallButton…
   lib/store.ts         couche de données (local + Supabase), connexion e-mail, push
   lib/recap.ts         calcul du récap hebdomadaire (+ semaines passées)
   lib/recapImage.ts    génération de l'image PNG du récap

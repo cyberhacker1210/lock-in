@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { SPORT_TYPES } from '../lib/catalog';
 import { ACTIVITY_LABELS, ACTIVITY_ORDER, POINTS, gpsPoints, isPlausibleOuting } from '../lib/logic';
-import { loadProfile, sportsFor } from '../lib/profile';
 import type { Activity, NewCheckin, Session } from '../types';
 
 type Props = {
@@ -16,7 +15,7 @@ const DURATIONS = [20, 30, 45, 60, 90];
 
 export default function Sport({ session, onAdd, onClose }: Props) {
   const [mode, setMode] = useState<Mode>('choose');
-  const [types] = useState(() => sportsFor(loadProfile()));
+  const types = SPORT_TYPES;
   const [type, setType] = useState(() => types[0] ?? SPORT_TYPES[0]);
   const [duration, setDuration] = useState(45);
   const [activity, setActivity] = useState<Activity>('run');

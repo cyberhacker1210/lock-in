@@ -211,7 +211,7 @@ Deno.serve(async (request) => {
             const res = await sendToMember(url, key, memberSubs, {
               title: 'Lock In',
               body: 'Le récap de la semaine est prêt. Ouvre l’app pour voir tes chiffres.',
-              url: '/',
+              url: '/?recap=1',
             });
             summary.sent += res.sent;
             summary.removed += res.removed;
